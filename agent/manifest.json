@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "PromptSentinel AI Monitor",
+  "version": "1.0.0",
+  "description": "Monitor and govern GenAI tool usage for organizational compliance",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "clipboardRead",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://chat.openai.com/*",
+    "https://gemini.google.com/*",
+    "https://bard.google.com/*",
+    "https://copilot.microsoft.com/*",
+    "https://claude.ai/*",
+    "https://www.midjourney.com/*",
+    "https://discord.com/channels/@me/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chat.openai.com/*",
+        "https://gemini.google.com/*",
+        "https://bard.google.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://claude.ai/*",
+        "https://www.midjourney.com/*",
+        "https://discord.com/channels/@me/*"
+      ],
+      "js": ["content-script.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "PromptSentinel"
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["content-script.js"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

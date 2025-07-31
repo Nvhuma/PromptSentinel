@@ -1,0 +1,330 @@
+import { 
+  organizations, 
+  users, 
+  policies, 
+  aiUsageLogs, 
+  alerts, 
+  trainingModules, 
+  trainingCompletions, 
+  complianceReports,
+  type User, 
+  type InsertUser,
+  type Organization,
+  type InsertOrganization,
+  type Policy,
+  type InsertPolicy,
+  type AiUsageLog,
+  type InsertAiUsageLog,
+  type Alert,
+  type InsertAlert,
+  type TrainingModule,
+  type InsertTrainingModule,
+  type TrainingCompletion,
+  type InsertTrainingCompletion,
+  type ComplianceReport,
+  type InsertComplianceReport
+} from "@shared/schema";
+import { db, pool } from "./db";
+import { eq, and, desc, count, sql } from "drizzle-orm";
+import session from "express-session";
+import connectPg from "connect-pg-simple";
+
+const PostgresSessionStore = connectPg(session);
+
+export interface IStorage {
+  // Auth methods
+  getUser(id: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  
+  // Organization methods
+  getOrganization(id: string): Promise<Organization | undefined>;
+  getOrganizationByDomain(domain: string): Promise<Organization | undefined>;
+  createOrganization(org: InsertOrganization): Promise<Organization>;
+  
+  // User management
+  getUsersByOrganization(orgId: string): Promise<User[]>;
+  updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
+  
+  // Policy methods
+  getPoliciesByOrganization(orgId: string): Promise<Policy[]>;
+  createPolicy(policy: InsertPolicy): Promise<Policy>;
+  updatePolicy(id: string, updates: Partial<Policy>): Promise<Policy | undefined>;
+  
+  // AI Usage Logs
+  createAiUsageLog(log: InsertAiUsageLog): Promise<AiUsageLog>;
+  getAiUsageLogsByOrganization(orgId: string, limit?: number): Promise<AiUsageLog[]>;
+  getAiUsageLogsByUser(userId: string, limit?: number): Promise<AiUsageLog[]>;
+  
+  // Alerts
+  createAlert(alert: InsertAlert): Promise<Alert>;
+  getAlertsByOrganization(orgId: string, limit?: number): Promise<Alert[]>;
+  getUnresolvedAlerts(orgId: string): Promise<Alert[]>;
+  resolveAlert(id: string, resolvedBy: string): Promise<Alert | undefined>;
+  
+  // Training
+  getTrainingModulesByOrganization(orgId: string): Promise<TrainingModule[]>;
+  createTrainingModule(module: InsertTrainingModule): Promise<TrainingModule>;
+  createTrainingCompletion(completion: InsertTrainingCompletion): Promise<TrainingCompletion>;
+  getTrainingCompletionsByUser(userId: string): Promise<TrainingCompletion[]>;
+  
+  // Compliance Reports  
+  createComplianceReport(report: InsertComplianceReport): Promise<ComplianceReport>;
+  getComplianceReportsByOrganization(orgId: string): Promise<ComplianceReport[]>;
+  
+  // Statistics
+  getOrganizationStats(orgId: string): Promise<{
+    activeUsers: number;
+    aiUsageCount: number;
+    violationCount: number;
+    trainingCompletion: number;
+  }>;
+  
+  // Session store
+  sessionStore: session.SessionStore;
+}
+
+export class DatabaseStorage implements IStorage {
+  sessionStore: session.SessionStore;
+
+  constructor() {
+    this.sessionStore = new PostgresSessionStore({ 
+      pool, 
+      createTableIfMissing: true 
+    });
+  }
+
+  // Auth methods
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  // Organization methods
+  async getOrganization(id: string): Promise<Organization | undefined> {
+    const [org] = await db.select().from(organizations).where(eq(organizations.id, id));
+    return org || undefined;
+  }
+
+  async getOrganizationByDomain(domain: string): Promise<Organization | undefined> {
+    const [org] = await db.select().from(organizations).where(eq(organizations.domain, domain));
+    return org || undefined;
+  }
+
+  async createOrganization(insertOrg: InsertOrganization): Promise<Organization> {
+    const [org] = await db
+      .insert(organizations)
+      .values(insertOrg)
+      .returning();
+    return org;
+  }
+
+  // User management
+  async getUsersByOrganization(orgId: string): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.organizationId, orgId));
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
+  }
+
+  // Policy methods
+  async getPoliciesByOrganization(orgId: string): Promise<Policy[]> {
+    return await db.select().from(policies).where(eq(policies.organizationId, orgId));
+  }
+
+  async createPolicy(insertPolicy: InsertPolicy): Promise<Policy> {
+    const [policy] = await db
+      .insert(policies)
+      .values(insertPolicy)
+      .returning();
+    return policy;
+  }
+
+  async updatePolicy(id: string, updates: Partial<Policy>): Promise<Policy | undefined> {
+    const [policy] = await db
+      .update(policies)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(policies.id, id))
+      .returning();
+    return policy || undefined;
+  }
+
+  // AI Usage Logs
+  async createAiUsageLog(insertLog: InsertAiUsageLog): Promise<AiUsageLog> {
+    const [log] = await db
+      .insert(aiUsageLogs)
+      .values(insertLog)
+      .returning();
+    return log;
+  }
+
+  async getAiUsageLogsByOrganization(orgId: string, limit = 100): Promise<AiUsageLog[]> {
+    return await db
+      .select()
+      .from(aiUsageLogs)
+      .where(eq(aiUsageLogs.organizationId, orgId))
+      .orderBy(desc(aiUsageLogs.timestamp))
+      .limit(limit);
+  }
+
+  async getAiUsageLogsByUser(userId: string, limit = 100): Promise<AiUsageLog[]> {
+    return await db
+      .select()
+      .from(aiUsageLogs)
+      .where(eq(aiUsageLogs.userId, userId))
+      .orderBy(desc(aiUsageLogs.timestamp))
+      .limit(limit);
+  }
+
+  // Alerts
+  async createAlert(insertAlert: InsertAlert): Promise<Alert> {
+    const [alert] = await db
+      .insert(alerts)
+      .values(insertAlert)
+      .returning();
+    return alert;
+  }
+
+  async getAlertsByOrganization(orgId: string, limit = 50): Promise<Alert[]> {
+    return await db
+      .select()
+      .from(alerts)
+      .where(eq(alerts.organizationId, orgId))
+      .orderBy(desc(alerts.createdAt))
+      .limit(limit);
+  }
+
+  async getUnresolvedAlerts(orgId: string): Promise<Alert[]> {
+    return await db
+      .select()
+      .from(alerts)
+      .where(and(
+        eq(alerts.organizationId, orgId),
+        eq(alerts.isResolved, false)
+      ))
+      .orderBy(desc(alerts.createdAt));
+  }
+
+  async resolveAlert(id: string, resolvedBy: string): Promise<Alert | undefined> {
+    const [alert] = await db
+      .update(alerts)
+      .set({ 
+        isResolved: true, 
+        resolvedBy,
+        resolvedAt: new Date()
+      })
+      .where(eq(alerts.id, id))
+      .returning();
+    return alert || undefined;
+  }
+
+  // Training
+  async getTrainingModulesByOrganization(orgId: string): Promise<TrainingModule[]> {
+    return await db.select().from(trainingModules).where(eq(trainingModules.organizationId, orgId));
+  }
+
+  async createTrainingModule(insertModule: InsertTrainingModule): Promise<TrainingModule> {
+    const [module] = await db
+      .insert(trainingModules)
+      .values(insertModule)
+      .returning();
+    return module;
+  }
+
+  async createTrainingCompletion(insertCompletion: InsertTrainingCompletion): Promise<TrainingCompletion> {
+    const [completion] = await db
+      .insert(trainingCompletions)
+      .values(insertCompletion)
+      .returning();
+    return completion;
+  }
+
+  async getTrainingCompletionsByUser(userId: string): Promise<TrainingCompletion[]> {
+    return await db.select().from(trainingCompletions).where(eq(trainingCompletions.userId, userId));
+  }
+
+  // Compliance Reports
+  async createComplianceReport(insertReport: InsertComplianceReport): Promise<ComplianceReport> {
+    const [report] = await db
+      .insert(complianceReports)
+      .values(insertReport)
+      .returning();
+    return report;
+  }
+
+  async getComplianceReportsByOrganization(orgId: string): Promise<ComplianceReport[]> {
+    return await db.select().from(complianceReports).where(eq(complianceReports.organizationId, orgId));
+  }
+
+  // Statistics
+  async getOrganizationStats(orgId: string): Promise<{
+    activeUsers: number;
+    aiUsageCount: number;
+    violationCount: number;
+    trainingCompletion: number;
+  }> {
+    const [activeUsersResult] = await db
+      .select({ count: count() })
+      .from(users)
+      .where(and(eq(users.organizationId, orgId), eq(users.isActive, true)));
+
+    const [aiUsageResult] = await db
+      .select({ count: count() })
+      .from(aiUsageLogs)
+      .where(eq(aiUsageLogs.organizationId, orgId));
+
+    const [violationsResult] = await db
+      .select({ count: count() })
+      .from(alerts)
+      .where(and(eq(alerts.organizationId, orgId), eq(alerts.isResolved, false)));
+
+    const [totalUsersResult] = await db
+      .select({ count: count() })
+      .from(users)
+      .where(eq(users.organizationId, orgId));
+
+    const [completedTrainingResult] = await db
+      .select({ count: count() })
+      .from(trainingCompletions)
+      .innerJoin(users, eq(trainingCompletions.userId, users.id))
+      .where(and(eq(users.organizationId, orgId), eq(trainingCompletions.passed, true)));
+
+    const trainingCompletion = totalUsersResult.count > 0 
+      ? Math.round((completedTrainingResult.count / totalUsersResult.count) * 100)
+      : 0;
+
+    return {
+      activeUsers: activeUsersResult.count,
+      aiUsageCount: aiUsageResult.count,
+      violationCount: violationsResult.count,
+      trainingCompletion,
+    };
+  }
+}
+
+export const storage = new DatabaseStorage();

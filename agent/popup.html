@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      width: 350px;
+      padding: 16px;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      background: #f8fafc;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      background: #0d9488;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 12px;
+      color: white;
+      font-weight: bold;
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .section {
+      margin-bottom: 16px;
+      background: white;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .section-title {
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #1e293b;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+      color: #374151;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: #0d9488;
+      box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.1);
+    }
+
+    .button {
+      background: #0d9488;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    .button:hover {
+      background: #0f766e;
+    }
+
+    .button:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    .button-secondary {
+      background: #f3f4f6;
+      color: #374151;
+      border: 1px solid #d1d5db;
+    }
+
+    .button-secondary:hover {
+      background: #e5e7eb;
+    }
+
+    .status {
+      padding: 8px;
+      border-radius: 4px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .status-connected {
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+
+    .status-disconnected {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+
+    .status-warning {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      background: #d1d5db;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .switch.active {
+      background: #0d9488;
+    }
+
+    .switch-handle {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.3s;
+    }
+
+    .switch.active .switch-handle {
+      transform: translateX(20px);
+    }
+
+    .activity-log {
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+
+    .activity-item {
+      padding: 6px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #64748b;
+    }
+
+    .activity-item:last-child {
+      border-bottom: none;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">🛡️</div>
+    <div>
+      <div class="title">PromptSentinel</div>
+      <div class="subtitle">AI Governance Monitor</div>
+    </div>
+  </div>
+
+  <div id="status-section" class="section">
+    <div id="status-indicator" class="status status-disconnected">
+      Not Configured
+    </div>
+    <div class="toggle">
+      <span>Enable Monitoring</span>
+      <div id="monitoring-toggle" class="switch">
+        <div class="switch-handle"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="config-section" class="section">
+    <div class="section-title">Configuration</div>
+    <div class="form-group">
+      <label for="api-endpoint">API Endpoint</label>
+      <input type="text" id="api-endpoint" placeholder="http://localhost:5000/api/ai-usage">
+    </div>
+    <div class="form-group">
+      <label for="user-id">User ID</label>
+      <input type="text" id="user-id" placeholder="Your user ID">
+    </div>
+    <div class="form-group">
+      <label for="organization-id">Organization ID</label>
+      <input type="text" id="organization-id" placeholder="Your organization ID">
+    </div>
+    <button id="test-connection" class="button button-secondary">Test Connection</button>
+    <button id="save-config" class="button">Save Configuration</button>
+  </div>
+
+  <div id="activity-section" class="section">
+    <div class="section-title">Recent Activity</div>
+    <div id="activity-log" class="activity-log">
+      <div class="activity-item">No activity logged yet</div>
+    </div>
+    <button id="clear-logs" class="button button-secondary">Clear Logs</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
