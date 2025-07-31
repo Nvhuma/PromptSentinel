@@ -7,6 +7,7 @@ import {
   trainingModules, 
   trainingCompletions, 
   complianceReports,
+  promptTemplates,
   type User, 
   type InsertUser,
   type Organization,
@@ -22,7 +23,9 @@ import {
   type TrainingCompletion,
   type InsertTrainingCompletion,
   type ComplianceReport,
-  type InsertComplianceReport
+  type InsertComplianceReport,
+  type PromptTemplate,
+  type InsertPromptTemplate
 } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, desc, count, sql } from "drizzle-orm";
@@ -72,6 +75,13 @@ export interface IStorage {
   // Compliance Reports  
   createComplianceReport(report: InsertComplianceReport): Promise<ComplianceReport>;
   getComplianceReportsByOrganization(orgId: string): Promise<ComplianceReport[]>;
+  
+  // Prompt Templates
+  getPromptTemplatesByOrganization(orgId: string): Promise<PromptTemplate[]>;
+  getPromptTemplate(id: string): Promise<PromptTemplate | undefined>;
+  createPromptTemplate(template: InsertPromptTemplate): Promise<PromptTemplate>;
+  updatePromptTemplate(id: string, updates: Partial<PromptTemplate>): Promise<PromptTemplate | undefined>;
+  deletePromptTemplate(id: string): Promise<boolean>;
   
   // Statistics
   getOrganizationStats(orgId: string): Promise<{
@@ -279,6 +289,38 @@ export class DatabaseStorage implements IStorage {
 
   async getComplianceReportsByOrganization(orgId: string): Promise<ComplianceReport[]> {
     return await db.select().from(complianceReports).where(eq(complianceReports.organizationId, orgId));
+  }
+
+  // Prompt Templates
+  async getPromptTemplatesByOrganization(orgId: string): Promise<PromptTemplate[]> {
+    return await db.select().from(promptTemplates).where(eq(promptTemplates.organizationId, orgId));
+  }
+
+  async getPromptTemplate(id: string): Promise<PromptTemplate | undefined> {
+    const [template] = await db.select().from(promptTemplates).where(eq(promptTemplates.id, id));
+    return template || undefined;
+  }
+
+  async createPromptTemplate(insertTemplate: InsertPromptTemplate): Promise<PromptTemplate> {
+    const [template] = await db
+      .insert(promptTemplates)
+      .values(insertTemplate)
+      .returning();
+    return template;
+  }
+
+  async updatePromptTemplate(id: string, updates: Partial<PromptTemplate>): Promise<PromptTemplate | undefined> {
+    const [template] = await db
+      .update(promptTemplates)
+      .set(updates)
+      .where(eq(promptTemplates.id, id))
+      .returning();
+    return template || undefined;
+  }
+
+  async deletePromptTemplate(id: string): Promise<boolean> {
+    const result = await db.delete(promptTemplates).where(eq(promptTemplates.id, id)).returning();
+    return result.length > 0;
   }
 
   // Statistics

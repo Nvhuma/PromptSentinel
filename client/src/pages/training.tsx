@@ -110,6 +110,7 @@ export default function Training() {
                       <Button 
                         variant={isCompleted ? "outline" : "default"}
                         data-testid={`button-start-module-${module.id}`}
+                        onClick={() => window.location.href = `/training/${module.id}`}
                       >
                         {isCompleted ? "Review Module" : completion ? "Continue" : "Start Module"}
                       </Button>

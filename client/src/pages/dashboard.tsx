@@ -5,6 +5,7 @@ import RecentAlerts from "@/components/dashboard/recent-alerts";
 import QuickActions from "@/components/dashboard/quick-actions";
 import UsageChart from "@/components/dashboard/usage-chart";
 import RiskUsers from "@/components/dashboard/risk-users";
+import UsageAnalytics from "@/components/dashboard/usage-analytics";
 
 export default function Dashboard() {
   const { data: stats, isLoading: statsLoading } = useQuery({
@@ -34,6 +35,8 @@ export default function Dashboard() {
           <UsageChart />
           <RiskUsers />
         </div>
+
+        <UsageAnalytics />
       </div>
     </MainLayout>
   );

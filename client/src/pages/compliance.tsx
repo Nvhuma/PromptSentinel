@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FileCheck, Download, Shield } from "lucide-react";
 import { format } from "date-fns";
+import PDFExport from "@/components/compliance/pdf-export";
 
 export default function Compliance() {
   const { user } = useAuth();
@@ -93,10 +94,7 @@ export default function Compliance() {
                     <div className="text-sm text-muted-foreground" data-testid={`report-generated-${report.id}`}>
                       Generated {format(new Date(report.createdAt), "MMM d, yyyy 'at' h:mm a")}
                     </div>
-                    <Button variant="outline" size="sm" data-testid={`button-download-${report.id}`}>
-                      <Download className="h-4 w-4 mr-2" />
-                      Download
-                    </Button>
+                    <PDFExport reportId={report.id} reportType={report.reportType} />
                   </div>
                 </CardContent>
               </Card>

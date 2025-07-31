@@ -12,8 +12,11 @@ import ShadowAI from "@/pages/shadow-ai";
 import Policies from "@/pages/policies";
 import Users from "@/pages/users";
 import Training from "@/pages/training";
+import TrainingModule from "@/pages/training-module";
+import PromptTemplates from "@/pages/prompt-templates";
 import Compliance from "@/pages/compliance";
 import Settings from "@/pages/settings";
+import BusinessOnboarding from "@/pages/business-onboarding";
 
 function Router() {
   return (
@@ -23,8 +26,11 @@ function Router() {
       <ProtectedRoute path="/policies" component={Policies} />
       <ProtectedRoute path="/users" component={Users} />
       <ProtectedRoute path="/training" component={Training} />
+      <ProtectedRoute path="/training/:id" component={TrainingModule} />
+      <ProtectedRoute path="/prompt-templates" component={PromptTemplates} />
       <ProtectedRoute path="/compliance" component={Compliance} />
       <ProtectedRoute path="/settings" component={Settings} />
+      <ProtectedRoute path="/onboarding" component={BusinessOnboarding} />
       <Route path="/auth" component={AuthPage} />
       <Route component={NotFound} />
     </Switch>

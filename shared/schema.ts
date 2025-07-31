@@ -10,7 +10,8 @@ export const userRoleEnum = pgEnum("user_role", [
   "security_admin", 
   "policy_manager",
   "team_manager",
-  "standard_employee"
+  "standard_employee",
+  "auditor"
 ]);
 
 export const alertSeverityEnum = pgEnum("alert_severity", [
@@ -114,9 +115,10 @@ export const trainingModules = pgTable("training_modules", {
   title: text("title").notNull(),
   description: text("description"),
   content: jsonb("content").notNull(),
-  quiz: jsonb("quiz").notNull(),
-  passingScore: integer("passing_score").default(80),
-  isActive: boolean("is_active").default(true),
+  quizQuestions: jsonb("quiz_questions").notNull(),
+  passingScore: integer("passing_score").default(80).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdBy: varchar("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -143,6 +145,23 @@ export const complianceReports = pgTable("compliance_reports", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Prompt Templates table
+export const promptTemplates = pgTable("prompt_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id),
+  title: text("title").notNull(),
+  description: text("description"),
+  category: text("category").notNull(),
+  department: text("department"),
+  template: text("template").notNull(),
+  variables: jsonb("variables").default([]),
+  tags: text("tags").array().default([]),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdBy: varchar("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // Relations
 export const organizationsRelations = relations(organizations, ({ many }) => ({
   users: many(users),
@@ -151,6 +170,7 @@ export const organizationsRelations = relations(organizations, ({ many }) => ({
   alerts: many(alerts),
   trainingModules: many(trainingModules),
   complianceReports: many(complianceReports),
+  promptTemplates: many(promptTemplates),
 }));
 
 export const usersRelations = relations(users, ({ one, many }) => ({
@@ -233,6 +253,17 @@ export const complianceReportsRelations = relations(complianceReports, ({ one })
   }),
 }));
 
+export const promptTemplatesRelations = relations(promptTemplates, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [promptTemplates.organizationId],
+    references: [organizations.id],
+  }),
+  creator: one(users, {
+    fields: [promptTemplates.createdBy],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
@@ -280,6 +311,12 @@ export const insertComplianceReportSchema = createInsertSchema(complianceReports
   createdAt: true,
 });
 
+export const insertPromptTemplateSchema = createInsertSchema(promptTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Types
 export type Organization = typeof organizations.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
@@ -304,3 +341,6 @@ export type InsertTrainingCompletion = z.infer<typeof insertTrainingCompletionSc
 
 export type ComplianceReport = typeof complianceReports.$inferSelect;
 export type InsertComplianceReport = z.infer<typeof insertComplianceReportSchema>;
+
+export type PromptTemplate = typeof promptTemplates.$inferSelect;
+export type InsertPromptTemplate = z.infer<typeof insertPromptTemplateSchema>;
