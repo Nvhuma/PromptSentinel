@@ -1,0 +1,47 @@
+Build a full-stack SaaS MVP called "AIWatchdog" for GenAI governance in South African businesses. The platform must help detect and manage Shadow AI (unauthorized generative AI usage), enforce AI usage policies, provide compliance reports, and offer training for responsible AI adoption.
+
+The system should be hosted on Replit Deployments with the following stack:
+
+Frontend:
+- React.js + Tailwind CSS
+- Dashboard UI with:
+  - Shadow AI activity logs
+  - GenAI usage statistics (user, department, timestamps)
+  - Policy management interface (define AI tool rules, DLP policies)
+  - Training center for employee certification
+  - Compliance reports (POPIA/GDPR logs)
+
+Backend:
+-  Python with FastAPI if preferred 
+- REST API for:
+  - Storing and retrieving usage events from monitoring agents
+  - Managing user roles, policies, approvals
+  - Tracking AI tool interactions and violations
+  - Serving training content and certifications
+- PostgreSQL (Replit's built-in DB)
+- JWT authentication and OAuth2 (SSO for Microsoft and Google)
+
+Monitoring Agent:
+- Build a browser extension (JavaScript) that logs AI tool usage (e.g., ChatGPT, Gemini, Copilot) by detecting domain access and clipboard interactions.
+- Send logs securely to backend API with user metadata and timestamps.
+- Include basic DLP: if PII (e.g., SA ID numbers or emails) is detected in copied text, trigger a warning and log the violation.
+
+Training Module:
+- Provide interactive training content with quiz and scoring feature
+- Track user completions and export to admin reports
+
+Security & Compliance:
+- Encrypt sensitive data at rest and in transit
+- Enforce role-based access
+- Store audit logs and allow admins to download reports
+- Ensure POPIA and GDPR compliance practices (e.g., data minimization, consent logging)
+
+Structure the codebase with clear separation:
+- `client/` for React UI
+- `server/` for backend API
+- `agent/` for browser extension
+
+Include:
+- README with setup instructions
+- Basic CI/CD with Replit Deployments
+- Sample test users and policies for demo purposes
