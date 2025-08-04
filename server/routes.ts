@@ -571,8 +571,8 @@ export function registerRoutes(app: Express): Server {
   app.post("/api/tenants/:orgId/invitations", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
-    // Check if user has permission (org_admin or manager)
-    if (!['org_admin', 'manager', 'super_admin'].includes(req.user!.role)) {
+    // Check if user has permission (super_admin or team_manager)
+    if (!['super_admin', 'team_manager', 'security_admin'].includes(req.user!.role)) {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
 
@@ -584,10 +584,17 @@ export function registerRoutes(app: Express): Server {
     try {
       const { firstName, lastName, email, role } = req.body;
 
-      // Validate role
+      // Validate role and map to proper enum values
+      const roleMapping: { [key: string]: "standard_employee" | "team_manager" } = {
+        'employee': 'standard_employee',
+        'manager': 'team_manager'
+      };
+      
       if (!['employee', 'manager'].includes(role)) {
         return res.status(400).json({ message: "Invalid role. Must be 'employee' or 'manager'" });
       }
+      
+      const mappedRole = roleMapping[role as keyof typeof roleMapping];
 
       // Check if user already exists
       const existingUser = await storage.getUserByEmail(email);
@@ -605,7 +612,7 @@ export function registerRoutes(app: Express): Server {
         email,
         firstName,
         lastName,
-        role,
+        role: mappedRole,
         token,
         invitedBy: req.user!.id,
         expiresAt
@@ -650,7 +657,7 @@ export function registerRoutes(app: Express): Server {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     // Check if user has permission
-    if (!['org_admin', 'manager', 'super_admin'].includes(req.user!.role)) {
+    if (!['super_admin', 'team_manager', 'security_admin'].includes(req.user!.role)) {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
 

@@ -7,9 +7,6 @@ import { z } from "zod";
 // Enums
 export const userRoleEnum = pgEnum("user_role", [
   "super_admin",
-  "org_admin",
-  "manager", 
-  "employee",
   "security_admin",
   "policy_manager",
   "team_manager",
@@ -192,7 +189,7 @@ export const invitations = pgTable("invitations", {
   email: text("email").notNull(),
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
-  role: userRoleEnum("role").notNull().default("employee"),
+  role: userRoleEnum("role").notNull().default("standard_employee"),
   token: text("token").notNull().unique(),
   invitedBy: varchar("invited_by").notNull().references(() => users.id),
   expiresAt: timestamp("expires_at").notNull(),
