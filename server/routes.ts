@@ -513,6 +513,9 @@ export function registerRoutes(app: Express): Server {
       const emailOptions = generateVerificationEmail(org.name, verificationUrl);
       emailOptions.to = adminEmail;
       await sendEmail(emailOptions);
+      
+      // In development, also log the verification URL for easy testing
+      console.log('🔗 Verification URL for testing:', verificationUrl);
 
       res.status(201).json({ 
         message: "Organization created successfully. Please check your email to verify your domain.",
