@@ -19,6 +19,7 @@ const navigationItems = [
   { path: "/policies", label: "Policy Management", icon: Gavel },
   { path: "/prompt-templates", label: "Prompt Templates", icon: FileCheck },
   { path: "/users", label: "User Management", icon: Users },
+  { path: "/invite-users", label: "Invite Team Members", icon: Users },
   { path: "/training", label: "Training Center", icon: BookOpen },
   { path: "/compliance", label: "Compliance Reports", icon: FileCheck },
   { path: "/settings", label: "Settings", icon: Settings },

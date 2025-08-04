@@ -7,11 +7,20 @@ import { z } from "zod";
 // Enums
 export const userRoleEnum = pgEnum("user_role", [
   "super_admin",
-  "security_admin", 
+  "org_admin",
+  "manager", 
+  "employee",
+  "security_admin",
   "policy_manager",
   "team_manager",
   "standard_employee",
   "auditor"
+]);
+
+export const orgStatusEnum = pgEnum("org_status", [
+  "pending_verification",
+  "active",
+  "suspended"
 ]);
 
 export const alertSeverityEnum = pgEnum("alert_severity", [
@@ -42,6 +51,9 @@ export const organizations = pgTable("organizations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   domain: text("domain").notNull().unique(),
+  industry: text("industry").notNull(),
+  size: text("size").notNull(), // "1-10", "10-50", "50-200", "200-1000", "1000+"
+  status: orgStatusEnum("status").notNull().default("pending_verification"),
   settings: jsonb("settings").default({}),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -162,6 +174,32 @@ export const promptTemplates = pgTable("prompt_templates", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// Verification Tokens table
+export const verificationTokens = pgTable("verification_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id),
+  token: text("token").notNull().unique(),
+  type: text("type").notNull(), // "domain_verification", "email_verification"
+  expiresAt: timestamp("expires_at").notNull(),
+  used: boolean("used").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Invitations table
+export const invitations = pgTable("invitations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id),
+  email: text("email").notNull(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  role: userRoleEnum("role").notNull().default("employee"),
+  token: text("token").notNull().unique(),
+  invitedBy: varchar("invited_by").notNull().references(() => users.id),
+  expiresAt: timestamp("expires_at").notNull(),
+  acceptedAt: timestamp("accepted_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Relations
 export const organizationsRelations = relations(organizations, ({ many }) => ({
   users: many(users),
@@ -171,6 +209,8 @@ export const organizationsRelations = relations(organizations, ({ many }) => ({
   trainingModules: many(trainingModules),
   complianceReports: many(complianceReports),
   promptTemplates: many(promptTemplates),
+  verificationTokens: many(verificationTokens),
+  invitations: many(invitations),
 }));
 
 export const usersRelations = relations(users, ({ one, many }) => ({
@@ -264,9 +304,28 @@ export const promptTemplatesRelations = relations(promptTemplates, ({ one }) => 
   }),
 }));
 
+export const verificationTokensRelations = relations(verificationTokens, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [verificationTokens.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const invitationsRelations = relations(invitations, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [invitations.organizationId],
+    references: [organizations.id],
+  }),
+  invitedBy: one(users, {
+    fields: [invitations.invitedBy],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
+  status: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -317,6 +376,17 @@ export const insertPromptTemplateSchema = createInsertSchema(promptTemplates).om
   updatedAt: true,
 });
 
+export const insertVerificationTokenSchema = createInsertSchema(verificationTokens).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertInvitationSchema = createInsertSchema(invitations).omit({
+  id: true,
+  acceptedAt: true,
+  createdAt: true,
+});
+
 // Types
 export type Organization = typeof organizations.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
@@ -344,3 +414,9 @@ export type InsertComplianceReport = z.infer<typeof insertComplianceReportSchema
 
 export type PromptTemplate = typeof promptTemplates.$inferSelect;
 export type InsertPromptTemplate = z.infer<typeof insertPromptTemplateSchema>;
+
+export type VerificationToken = typeof verificationTokens.$inferSelect;
+export type InsertVerificationToken = z.infer<typeof insertVerificationTokenSchema>;
+
+export type Invitation = typeof invitations.$inferSelect;
+export type InsertInvitation = z.infer<typeof insertInvitationSchema>;

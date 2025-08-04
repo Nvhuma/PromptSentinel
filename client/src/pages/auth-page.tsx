@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { Redirect } from "wouter";
+import { Redirect, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,6 +102,14 @@ export default function AuthPage() {
                       {loginMutation.isPending ? "Signing In..." : "Sign In"}
                     </Button>
                   </form>
+                  <div className="mt-4 text-center text-sm">
+                    <p className="text-muted-foreground">
+                      New organization?{" "}
+                      <Link href="/signup" className="text-primary underline">
+                        Sign up your company
+                      </Link>
+                    </p>
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>

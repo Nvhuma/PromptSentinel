@@ -8,6 +8,8 @@ import {
   trainingCompletions, 
   complianceReports,
   promptTemplates,
+  verificationTokens,
+  invitations,
   type User, 
   type InsertUser,
   type Organization,
@@ -25,7 +27,11 @@ import {
   type ComplianceReport,
   type InsertComplianceReport,
   type PromptTemplate,
-  type InsertPromptTemplate
+  type InsertPromptTemplate,
+  type VerificationToken,
+  type InsertVerificationToken,
+  type Invitation,
+  type InsertInvitation
 } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, desc, count, sql } from "drizzle-orm";
@@ -45,6 +51,18 @@ export interface IStorage {
   getOrganization(id: string): Promise<Organization | undefined>;
   getOrganizationByDomain(domain: string): Promise<Organization | undefined>;
   createOrganization(org: InsertOrganization): Promise<Organization>;
+  updateOrganization(id: string, updates: Partial<Organization>): Promise<Organization | undefined>;
+  
+  // Verification Token methods
+  createVerificationToken(token: InsertVerificationToken): Promise<VerificationToken>;
+  getVerificationToken(token: string): Promise<VerificationToken | undefined>;
+  markVerificationTokenUsed(id: string): Promise<boolean>;
+  
+  // Invitation methods
+  createInvitation(invitation: InsertInvitation): Promise<Invitation>;
+  getInvitation(token: string): Promise<Invitation | undefined>;
+  getInvitationsByOrganization(orgId: string): Promise<Invitation[]>;
+  markInvitationAccepted(id: string): Promise<boolean>;
   
   // User management
   getUsersByOrganization(orgId: string): Promise<User[]>;
@@ -146,6 +164,75 @@ export class DatabaseStorage implements IStorage {
       .values(insertOrg)
       .returning();
     return org;
+  }
+
+  async updateOrganization(id: string, updates: Partial<Organization>): Promise<Organization | undefined> {
+    const [org] = await db
+      .update(organizations)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(organizations.id, id))
+      .returning();
+    return org || undefined;
+  }
+
+  // Verification Token methods
+  async createVerificationToken(insertToken: InsertVerificationToken): Promise<VerificationToken> {
+    const [token] = await db
+      .insert(verificationTokens)
+      .values(insertToken)
+      .returning();
+    return token;
+  }
+
+  async getVerificationToken(token: string): Promise<VerificationToken | undefined> {
+    const [verificationToken] = await db
+      .select()
+      .from(verificationTokens)
+      .where(eq(verificationTokens.token, token));
+    return verificationToken || undefined;
+  }
+
+  async markVerificationTokenUsed(id: string): Promise<boolean> {
+    const result = await db
+      .update(verificationTokens)
+      .set({ used: true })
+      .where(eq(verificationTokens.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  // Invitation methods
+  async createInvitation(insertInvitation: InsertInvitation): Promise<Invitation> {
+    const [invitation] = await db
+      .insert(invitations)
+      .values(insertInvitation)
+      .returning();
+    return invitation;
+  }
+
+  async getInvitation(token: string): Promise<Invitation | undefined> {
+    const [invitation] = await db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.token, token));
+    return invitation || undefined;
+  }
+
+  async getInvitationsByOrganization(orgId: string): Promise<Invitation[]> {
+    return await db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.organizationId, orgId))
+      .orderBy(desc(invitations.createdAt));
+  }
+
+  async markInvitationAccepted(id: string): Promise<boolean> {
+    const result = await db
+      .update(invitations)
+      .set({ acceptedAt: new Date() })
+      .where(eq(invitations.id, id))
+      .returning();
+    return result.length > 0;
   }
 
   // User management

@@ -1,0 +1,59 @@
+You are a senior full-stack architect and developer.**Feature #1: Tenant (Organization) Registration** and **Feature #2: Employee Onboarding & Access** for the . Use Node.js/Express for the backend and React with Tailwind for the frontend. Include the following:
+
+---
+
+👤 **Feature #1: Tenant Registration**
+
+1. **Backend**
+
+   * Data models (Sequelize or Prisma) for `Organization` and initial `User` (OrgAdmin).
+   * `POST /api/tenants/signup` endpoint:
+     • Validates: org name, domain (must match admin email), industry, size, T\&C agreement.
+     • Creates `Organization` (status “PendingVerification”) and OrgAdmin user.
+     • Generates a domain-verification token.
+     • Sends verification email via a mailer service.
+   * `GET /api/tenants/verify?token=…` endpoint:
+     • Validates token, sets org status to “Active.”
+   * Subscription/Plan selection stub (`POST /api/tenants/:id/subscribe`).
+
+2. **Frontend**
+
+   * **Signup Form** page (React):
+     • Fields: Organization Name, Domain, Industry dropdown, Company Size, Admin Name, Admin Email, Password, T\&C checkbox.
+     • On submit → calls `POST /api/tenants/signup`.
+     • Shows success message: “Please verify your domain via email.”
+   * **Email Verification** page (React):
+     • Reads `?token=` from URL, calls `GET /api/tenants/verify`, shows “Verified! Please log in.”
+
+---
+
+👥 **Feature #2: Employee Onboarding & Access**
+
+1. **Backend**
+
+   * Data models for `Invitation` and `User` (roles: OrgAdmin, Manager, Employee).
+   * `POST /api/tenants/:orgId/invitations` (OrgAdmin/Manager only):
+     • Accepts employee name, email, role.
+     • Creates an `Invitation` record with one-time token, expiration.
+     • Sends invitation email with link.
+   * `POST /api/invitations/:token/accept`:
+     • Validates token & expiry.
+     • Prompts for password + 2FA setup.
+     • Creates User record (status “Active”).
+   * `POST /api/auth/login` and session/JWT middleware.
+
+2. **Frontend**
+
+   * **Admin → Invite Employee** page:
+     • Form: Name, Email, Role.
+     • Calls `POST /api/tenants/:orgId/invitations`, shows “Invitation sent.”
+   * **Invitation Acceptance** page:
+     • Reads `:token` from URL, displays “Set your password” form.
+     • On submit → `POST /api/invitations/:token/accept`, then redirect to login.
+   * **Login & Dashboard** stubs:
+     • Login form that calls `POST /api/auth/login`.
+     • After login, route to placeholder Dashboard.
+
+---
+
+📁 **Project Structure**

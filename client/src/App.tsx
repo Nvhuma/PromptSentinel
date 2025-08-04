@@ -17,6 +17,10 @@ import PromptTemplates from "@/pages/prompt-templates";
 import Compliance from "@/pages/compliance";
 import Settings from "@/pages/settings";
 import BusinessOnboarding from "@/pages/business-onboarding";
+import SignupPage from "@/pages/signup";
+import DomainVerificationPage from "@/pages/domain-verification";
+import AcceptInvitationPage from "@/pages/accept-invitation";
+import InviteUsers from "@/pages/invite-users";
 
 function Router() {
   return (
@@ -31,7 +35,11 @@ function Router() {
       <ProtectedRoute path="/compliance" component={Compliance} />
       <ProtectedRoute path="/settings" component={Settings} />
       <ProtectedRoute path="/onboarding" component={BusinessOnboarding} />
+      <ProtectedRoute path="/invite-users" component={InviteUsers} />
       <Route path="/auth" component={AuthPage} />
+      <Route path="/signup" component={SignupPage} />
+      <Route path="/verify-domain" component={DomainVerificationPage} />
+      <Route path="/accept-invitation/:token" component={AcceptInvitationPage} />
       <Route component={NotFound} />
     </Switch>
   );

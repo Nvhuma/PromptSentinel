@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { setupAuth } from "./auth";
+import { setupAuth, hashPassword } from "./auth";
 import { storage } from "./storage";
 import { 
   insertPolicySchema,
@@ -9,9 +9,14 @@ import {
   insertTrainingModuleSchema,
   insertTrainingCompletionSchema,
   insertComplianceReportSchema,
-  insertPromptTemplateSchema
+  insertPromptTemplateSchema,
+  insertOrganizationSchema,
+  insertVerificationTokenSchema,
+  insertInvitationSchema
 } from "@shared/schema";
 import { sendSlackNotification } from "./slack";
+import { sendEmail, generateVerificationEmail, generateInvitationEmail } from "./mailer";
+import { randomBytes } from "crypto";
 
 export function registerRoutes(app: Express): Server {
   // Setup authentication routes
@@ -429,6 +434,334 @@ export function registerRoutes(app: Express): Server {
     
     return createdAlert;
   };
+
+  // Tenant Registration
+  app.post("/api/tenants/signup", async (req, res) => {
+    try {
+      const { 
+        orgName, 
+        domain, 
+        industry, 
+        size, 
+        adminFirstName, 
+        adminLastName, 
+        adminEmail, 
+        adminPassword, 
+        termsAccepted 
+      } = req.body;
+
+      // Validate required fields
+      if (!orgName || !domain || !industry || !size || !adminEmail || !adminPassword || !termsAccepted) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      // Check if admin email matches organization domain
+      const emailDomain = adminEmail.split('@')[1];
+      if (emailDomain !== domain) {
+        return res.status(400).json({ message: "Admin email must match organization domain" });
+      }
+
+      // Check if organization already exists
+      const existingOrg = await storage.getOrganizationByDomain(domain);
+      if (existingOrg) {
+        return res.status(400).json({ message: "Organization with this domain already exists" });
+      }
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(adminEmail);
+      if (existingUser) {
+        return res.status(400).json({ message: "User with this email already exists" });
+      }
+
+      // Create organization with pending status
+      const org = await storage.createOrganization({
+        name: orgName,
+        domain,
+        industry,
+        size,
+        settings: {}
+      });
+
+      // Create admin user
+      const user = await storage.createUser({
+        username: adminEmail,
+        email: adminEmail,
+        password: await hashPassword(req.body.adminPassword),
+        firstName: adminFirstName,
+        lastName: adminLastName,
+        role: "org_admin",
+        organizationId: org.id,
+        department: "Administration",
+        isActive: true
+      });
+
+      // Generate verification token
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 24); // 24 hour expiry
+
+      await storage.createVerificationToken({
+        organizationId: org.id,
+        token,
+        type: "domain_verification",
+        expiresAt,
+        used: false
+      });
+
+      // Send verification email
+      const verificationUrl = `${process.env.REPLIT_DOMAINS || 'http://localhost:5000'}/verify-domain?token=${token}`;
+      const emailOptions = generateVerificationEmail(org.name, verificationUrl);
+      emailOptions.to = adminEmail;
+      await sendEmail(emailOptions);
+
+      res.status(201).json({ 
+        message: "Organization created successfully. Please check your email to verify your domain.",
+        organizationId: org.id
+      });
+    } catch (error) {
+      console.error("Error in tenant signup:", error);
+      res.status(500).json({ message: "Failed to create organization" });
+    }
+  });
+
+  // Domain Verification
+  app.get("/api/tenants/verify", async (req, res) => {
+    try {
+      const { token } = req.query;
+      
+      if (!token || typeof token !== 'string') {
+        return res.status(400).json({ message: "Invalid verification token" });
+      }
+
+      // Get verification token
+      const verificationToken = await storage.getVerificationToken(token);
+      if (!verificationToken) {
+        return res.status(404).json({ message: "Verification token not found" });
+      }
+
+      // Check if token is already used
+      if (verificationToken.used) {
+        return res.status(400).json({ message: "Verification token already used" });
+      }
+
+      // Check if token is expired
+      if (new Date() > verificationToken.expiresAt) {
+        return res.status(400).json({ message: "Verification token expired" });
+      }
+
+      // Update organization status to active
+      await storage.updateOrganization(verificationToken.organizationId, {
+        status: "active"
+      });
+
+      // Mark token as used
+      await storage.markVerificationTokenUsed(verificationToken.id);
+
+      res.json({ message: "Domain verified successfully. You can now log in." });
+    } catch (error) {
+      console.error("Error in domain verification:", error);
+      res.status(500).json({ message: "Failed to verify domain" });
+    }
+  });
+
+  // Create Invitation
+  app.post("/api/tenants/:orgId/invitations", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    // Check if user has permission (org_admin or manager)
+    if (!['org_admin', 'manager', 'super_admin'].includes(req.user!.role)) {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+
+    // Check if user belongs to the organization
+    if (req.user!.organizationId !== req.params.orgId && req.user!.role !== 'super_admin') {
+      return res.status(403).json({ message: "Cannot invite users to other organizations" });
+    }
+
+    try {
+      const { firstName, lastName, email, role } = req.body;
+
+      // Validate role
+      if (!['employee', 'manager'].includes(role)) {
+        return res.status(400).json({ message: "Invalid role. Must be 'employee' or 'manager'" });
+      }
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ message: "User with this email already exists" });
+      }
+
+      // Generate invitation token
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7); // 7 day expiry
+
+      const invitation = await storage.createInvitation({
+        organizationId: req.params.orgId,
+        email,
+        firstName,
+        lastName,
+        role,
+        token,
+        invitedBy: req.user!.id,
+        expiresAt
+      });
+
+      // Get organization details
+      const org = await storage.getOrganization(req.params.orgId);
+      if (!org) {
+        return res.status(404).json({ message: "Organization not found" });
+      }
+
+      // Send invitation email
+      const acceptUrl = `${process.env.REPLIT_DOMAINS || 'http://localhost:5000'}/accept-invitation/${token}`;
+      const emailOptions = generateInvitationEmail(
+        firstName,
+        org.name,
+        `${req.user!.firstName} ${req.user!.lastName}`,
+        acceptUrl
+      );
+      emailOptions.to = email;
+      await sendEmail(emailOptions);
+
+      res.status(201).json({ 
+        message: "Invitation sent successfully",
+        invitation: {
+          id: invitation.id,
+          email: invitation.email,
+          firstName: invitation.firstName,
+          lastName: invitation.lastName,
+          role: invitation.role,
+          expiresAt: invitation.expiresAt
+        }
+      });
+    } catch (error) {
+      console.error("Error creating invitation:", error);
+      res.status(500).json({ message: "Failed to create invitation" });
+    }
+  });
+
+  // Get Invitations
+  app.get("/api/tenants/:orgId/invitations", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    // Check if user has permission
+    if (!['org_admin', 'manager', 'super_admin'].includes(req.user!.role)) {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+
+    // Check if user belongs to the organization
+    if (req.user!.organizationId !== req.params.orgId && req.user!.role !== 'super_admin') {
+      return res.status(403).json({ message: "Cannot view invitations for other organizations" });
+    }
+
+    try {
+      const invitations = await storage.getInvitationsByOrganization(req.params.orgId);
+      res.json(invitations);
+    } catch (error) {
+      console.error("Error fetching invitations:", error);
+      res.status(500).json({ message: "Failed to fetch invitations" });
+    }
+  });
+
+  // Accept Invitation
+  app.post("/api/invitations/:token/accept", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ message: "Password is required" });
+      }
+
+      // Get invitation
+      const invitation = await storage.getInvitation(token);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+
+      // Check if invitation is already accepted
+      if (invitation.acceptedAt) {
+        return res.status(400).json({ message: "Invitation already accepted" });
+      }
+
+      // Check if invitation is expired
+      if (new Date() > invitation.expiresAt) {
+        return res.status(400).json({ message: "Invitation expired" });
+      }
+
+      // Create user account
+      const user = await storage.createUser({
+        username: invitation.email,
+        email: invitation.email,
+        password: await hashPassword(password),
+        firstName: invitation.firstName,
+        lastName: invitation.lastName,
+        role: invitation.role,
+        organizationId: invitation.organizationId,
+        department: "",
+        isActive: true
+      });
+
+      // Mark invitation as accepted
+      await storage.markInvitationAccepted(invitation.id);
+
+      res.status(201).json({ 
+        message: "Account created successfully. You can now log in.",
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role
+        }
+      });
+    } catch (error) {
+      console.error("Error accepting invitation:", error);
+      res.status(500).json({ message: "Failed to accept invitation" });
+    }
+  });
+
+  // Get Invitation Details (for displaying in UI)
+  app.get("/api/invitations/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+
+      const invitation = await storage.getInvitation(token);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+
+      // Get organization details
+      const org = await storage.getOrganization(invitation.organizationId);
+      if (!org) {
+        return res.status(404).json({ message: "Organization not found" });
+      }
+
+      // Don't send invitation if already accepted
+      if (invitation.acceptedAt) {
+        return res.status(400).json({ message: "Invitation already accepted" });
+      }
+
+      // Check if expired
+      if (new Date() > invitation.expiresAt) {
+        return res.status(400).json({ message: "Invitation expired" });
+      }
+
+      res.json({
+        email: invitation.email,
+        firstName: invitation.firstName,
+        lastName: invitation.lastName,
+        role: invitation.role,
+        organizationName: org.name,
+        expiresAt: invitation.expiresAt
+      });
+    } catch (error) {
+      console.error("Error fetching invitation:", error);
+      res.status(500).json({ message: "Failed to fetch invitation details" });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;
