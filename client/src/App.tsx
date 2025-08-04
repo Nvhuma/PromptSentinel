@@ -20,7 +20,7 @@ import BusinessOnboarding from "@/pages/business-onboarding";
 import SignupPage from "@/pages/signup";
 import DomainVerificationPage from "@/pages/domain-verification";
 import AcceptInvitationPage from "@/pages/accept-invitation";
-import InviteUsers from "@/pages/invite-users";
+import InviteUsersPage from "@/pages/invite-users";
 
 function Router() {
   return (
@@ -35,7 +35,7 @@ function Router() {
       <ProtectedRoute path="/compliance" component={Compliance} />
       <ProtectedRoute path="/settings" component={Settings} />
       <ProtectedRoute path="/onboarding" component={BusinessOnboarding} />
-      <ProtectedRoute path="/invite-users" component={InviteUsers} />
+      <ProtectedRoute path="/invite-users" component={InviteUsersPage} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/signup" component={SignupPage} />
       <Route path="/verify-domain" component={DomainVerificationPage} />
