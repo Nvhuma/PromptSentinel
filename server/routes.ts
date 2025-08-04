@@ -406,7 +406,7 @@ export function registerRoutes(app: Express): Server {
     // Send Slack notification for high/critical alerts
     if (['high', 'critical'].includes(alert.severity) && process.env.SLACK_BOT_TOKEN) {
       try {
-        const user = await storage.getUser(alert.userId);
+        const user = alert.userId ? await storage.getUser(alert.userId) : null;
         const org = await storage.getOrganization(alert.organizationId);
         
         if (user && org) {
@@ -489,7 +489,7 @@ export function registerRoutes(app: Express): Server {
         password: await hashPassword(req.body.adminPassword),
         firstName: adminFirstName,
         lastName: adminLastName,
-        role: "org_admin",
+        role: "super_admin",
         organizationId: org.id,
         department: "Administration",
         isActive: true

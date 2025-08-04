@@ -72,9 +72,11 @@ export default function SignupPage() {
         description: "Please check your email to verify your domain.",
       });
     } catch (error: any) {
+      // Extract error message from API response or use default
+      const errorMessage = error.response?.data?.message || error.message || "Failed to create organization";
       toast({
         title: "Registration failed",
-        description: error.message || "Failed to create organization",
+        description: errorMessage,
         variant: "destructive"
       });
     } finally {
@@ -123,7 +125,7 @@ export default function SignupPage() {
           <div className="mx-auto mb-4 w-12 h-12 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center">
             <Building2 className="h-6 w-6 text-green-600 dark:text-green-400" />
           </div>
-          <CardTitle className="text-2xl">Create Your Organization</CardTitle>
+          <CardTitle className="text-2xl">Onboard Your Organization</CardTitle>
           <CardDescription>
             Start your journey with PromptSentinel AI governance
           </CardDescription>
@@ -306,7 +308,7 @@ export default function SignupPage() {
                 disabled={isLoading}
                 data-testid="button-submit"
               >
-                {isLoading ? "Creating Organization..." : "Create Organization"}
+                {isLoading ? "Onboarding Organization..." : "Onboard Your Organization"}
               </Button>
 
               <div className="text-center text-sm text-muted-foreground">
