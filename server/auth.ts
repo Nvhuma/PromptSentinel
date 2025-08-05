@@ -13,6 +13,12 @@ declare global {
   }
 }
 
+declare module "express-session" {
+  interface SessionData {
+    csrfToken?: string;
+  }
+}
+
 const scryptAsync = promisify(scrypt);
 
 export async function hashPassword(password: string) {
