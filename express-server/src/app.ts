@@ -5,6 +5,7 @@ import { errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
 import { notFoundHandler } from './middleware/notFoundHandler';
 import healthRoutes from './routes/health.routes';
+import authRoutes from './routes/auth.routes';
 import logger from './utils/logger';
 
 export async function createServer(): Promise<Application> {
@@ -29,6 +30,7 @@ export async function createServer(): Promise<Application> {
 
   // API routes
   app.use('/api/health', healthRoutes);
+  app.use('/api/auth', authRoutes);
   
   // Import and use user routes when available
   // Note: Uncomment when implementing user routes
