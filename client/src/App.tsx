@@ -21,11 +21,13 @@ import SignupPage from "@/pages/signup";
 import DomainVerificationPage from "@/pages/domain-verification";
 import AcceptInvitationPage from "@/pages/accept-invitation";
 import InviteUsersPage from "@/pages/invite-users";
+import LandingPage from "@/pages/LandingPage";
 
 function Router() {
   return (
     <Switch>
-      <ProtectedRoute path="/" component={Dashboard} />
+      <Route path="/" component={LandingPage} />
+      <ProtectedRoute path="/dashboard" component={Dashboard} />
       <ProtectedRoute path="/shadow-ai" component={ShadowAI} />
       <ProtectedRoute path="/policies" component={Policies} />
       <ProtectedRoute path="/users" component={Users} />
