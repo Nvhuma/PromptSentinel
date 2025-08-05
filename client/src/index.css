@@ -65,6 +65,54 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
+  
+  /* Fix for blue overlay issue - comprehensive solution */
+  *:focus {
+    outline: none !important;
+  }
+  
+  /* Remove any element that creates a blue overlay */
+  div[style*="background-color: rgb(96, 165, 250)"],
+  div[style*="background-color: rgb(59, 130, 246)"],
+  div[style*="background-color: hsl(212"],
+  div[style*="background: rgb(96, 165, 250)"],
+  div[style*="background: rgb(59, 130, 246)"],
+  div[style*="background: hsl(212"] {
+    display: none !important;
+  }
+  
+  /* Force remove any fixed/absolute positioned blue overlays */
+  .fixed[style*="background"],
+  .absolute[style*="background"],
+  [style*="position: fixed"][style*="background"],
+  [style*="position: absolute"][style*="background"] {
+    background: transparent !important;
+  }
+  
+  /* Specific fix for ring color overlay */
+  *[style*="background-color: hsl(212, 72%, 59%)"],
+  *[style*="background: hsl(212, 72%, 59%)"] {
+    display: none !important;
+  }
+  
+  /* Override any blue overlay - aggressive fix */
+  body::after,
+  #root::after {
+    content: none !important;
+    display: none !important;
+  }
+  
+  /* Remove Vite overlay if stuck */
+  vite-error-overlay {
+    display: none !important;
+  }
+  
+  /* Force transparency on any full-screen overlays */
+  .fixed.inset-0,
+  .absolute.inset-0 {
+    background-color: transparent !important;
+    pointer-events: none !important;
+  }
 }
 
 /* Custom PromptSentinel theme colors */
