@@ -23,6 +23,7 @@ import DomainVerificationPage from "@/pages/domain-verification";
 import AcceptInvitationPage from "@/pages/accept-invitation";
 import InviteUsersPage from "@/pages/invite-users";
 import LandingPage from "@/pages/LandingPage";
+import LoginPage from "@/pages/LoginPage";
 
 function Router() {
   return (
@@ -39,6 +40,7 @@ function Router() {
       <ProtectedRoute path="/settings" component={Settings} />
       <ProtectedRoute path="/onboarding" component={BusinessOnboarding} />
       <ProtectedRoute path="/invite-users" component={InviteUsersPage} />
+      <Route path="/login" component={LoginPage} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/signup" component={MultiStepSignup} />
       <Route path="/signup-old" component={SignupPage} />
