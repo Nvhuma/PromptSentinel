@@ -18,6 +18,7 @@ import Compliance from "@/pages/compliance";
 import Settings from "@/pages/settings";
 import BusinessOnboarding from "@/pages/business-onboarding";
 import SignupPage from "@/pages/signup";
+import MultiStepSignup from "@/pages/MultiStepSignup";
 import DomainVerificationPage from "@/pages/domain-verification";
 import AcceptInvitationPage from "@/pages/accept-invitation";
 import InviteUsersPage from "@/pages/invite-users";
@@ -39,7 +40,8 @@ function Router() {
       <ProtectedRoute path="/onboarding" component={BusinessOnboarding} />
       <ProtectedRoute path="/invite-users" component={InviteUsersPage} />
       <Route path="/auth" component={AuthPage} />
-      <Route path="/signup" component={SignupPage} />
+      <Route path="/signup" component={MultiStepSignup} />
+      <Route path="/signup-old" component={SignupPage} />
       <Route path="/verify-domain" component={DomainVerificationPage} />
       <Route path="/accept-invitation/:token" component={AcceptInvitationPage} />
       <Route component={NotFound} />
