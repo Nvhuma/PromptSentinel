@@ -18,6 +18,7 @@ import { sendSlackNotification } from "./slack";
 import { sendEmail, generateVerificationEmail, generateInvitationEmail } from "./mailer";
 import { randomBytes } from "crypto";
 import { z } from "zod";
+import { registerCompany, verifyDomain } from "./services/companyRegistration";
 import { 
   securityMiddleware, 
   authRateLimit, 
@@ -40,7 +41,6 @@ export function registerRoutes(app: Express): Server {
   app.use(securityMiddleware);
   app.use(sanitizeInput);
   app.use(validateContent);
-  app.use(generateCSRFToken);
   app.use(auditMiddleware);
   
   // Apply rate limiting to all API routes
@@ -48,6 +48,30 @@ export function registerRoutes(app: Express): Server {
   app.use('/api/login', authRateLimit);
   app.use('/api/register', authRateLimit);
   app.use('/api/tenants/signup', authRateLimit);
+  app.use('/api/auth/register-company', authRateLimit);
+  
+  // Company Registration Endpoints (before CSRF protection)
+  app.post("/api/auth/register-company", validateInput(z.object({
+    company: z.object({
+      name: z.string().min(2).max(100),
+      domain: z.string().regex(/^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$/),
+      industry: z.string().min(2).max(50),
+      size: z.enum(['small', 'medium', 'large', 'enterprise'])
+    }),
+    admin: z.object({
+      firstName: z.string().min(1).max(50),
+      lastName: z.string().min(1).max(50),
+      email: z.string().email(),
+      password: z.string().min(8)
+    })
+  })), registerCompany);
+
+  app.post("/api/auth/verify-domain", validateInput(z.object({
+    token: z.string()
+  })), verifyDomain);
+  
+  // Apply CSRF protection after public endpoints
+  app.use(generateCSRFToken);
   
   // Setup authentication routes
   setupAuth(app);

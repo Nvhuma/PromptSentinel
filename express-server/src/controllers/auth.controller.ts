@@ -1,14 +1,17 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/auth.service';
-import { ApiResponse } from '../models';
+import { CompanyService } from '../services/company.service';
+import { ApiResponse, RegisterCompanyDto } from '../models';
 import { AppError } from '../middleware/errorHandler';
 import logger from '../utils/logger';
 
 export class AuthController {
   private authService: AuthService;
+  private companyService: CompanyService;
 
   constructor() {
     this.authService = new AuthService();
+    this.companyService = new CompanyService();
   }
 
   /**
@@ -128,6 +131,68 @@ export class AuthController {
           username: user.username,
           role: user.role
         }
+      }
+    };
+
+    res.status(200).json(response);
+  };
+
+  /**
+   * Register a new company
+   */
+  registerCompany = async (req: Request, res: Response): Promise<void> => {
+    const data: RegisterCompanyDto = req.body;
+
+    const result = await this.companyService.registerCompany(data);
+
+    const response: ApiResponse = {
+      success: true,
+      data: {
+        organization: {
+          id: result.organization.id,
+          name: result.organization.name,
+          domain: result.organization.domain,
+          status: result.organization.status
+        },
+        admin: {
+          id: result.admin.id,
+          email: result.admin.email,
+          firstName: result.admin.firstName,
+          lastName: result.admin.lastName,
+          role: result.admin.role
+        },
+        verificationToken: result.verificationToken,
+        nextSteps: result.nextSteps
+      }
+    };
+
+    res.status(201).json(response);
+    logger.info(`Company registered: ${result.organization.name}`);
+  };
+
+  /**
+   * Verify domain ownership
+   */
+  verifyDomain = async (req: Request, res: Response): Promise<void> => {
+    const { token } = req.body;
+
+    if (!token) {
+      throw new AppError('Verification token required', 400);
+    }
+
+    const organization = await this.companyService.verifyDomain(token);
+
+    const response: ApiResponse = {
+      success: true,
+      data: {
+        organization: {
+          id: organization.id,
+          name: organization.name,
+          domain: organization.domain,
+          status: organization.status,
+          verified: organization.verified
+        },
+        message: 'Domain verified successfully'
       }
     };
 

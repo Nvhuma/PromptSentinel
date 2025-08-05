@@ -16,6 +16,41 @@ const authRateLimiter = rateLimiter({
   message: 'Too many authentication attempts, please try again later'
 });
 
+// Company registration validators
+const companyRegistrationValidators = [
+  body('company.name')
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Company name must be between 2 and 100 characters'),
+  body('company.domain')
+    .trim()
+    .matches(/^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$/)
+    .withMessage('Invalid domain format'),
+  body('company.industry')
+    .trim()
+    .isLength({ min: 2, max: 50 })
+    .withMessage('Industry must be specified'),
+  body('company.size')
+    .isIn(['small', 'medium', 'large', 'enterprise'])
+    .withMessage('Company size must be small, medium, large, or enterprise'),
+  body('admin.firstName')
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('First name is required'),
+  body('admin.lastName')
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Last name is required'),
+  body('admin.email')
+    .isEmail()
+    .normalizeEmail()
+    .withMessage('Invalid email format'),
+  body('admin.password')
+    .isLength({ min: 8 })
+    .withMessage('Password must be at least 8 characters long'),
+  checkValidation
+];
+
 // Public routes
 router.post(
   '/register',
@@ -54,6 +89,27 @@ router.post(
     checkValidation
   ],
   asyncHandler(authController.refreshToken)
+);
+
+// Company registration endpoint (public)
+router.post(
+  '/register-company',
+  authRateLimiter,
+  companyRegistrationValidators,
+  asyncHandler(authController.registerCompany)
+);
+
+// Domain verification endpoint (public)
+router.post(
+  '/verify-domain',
+  [
+    body('token')
+      .isString()
+      .notEmpty()
+      .withMessage('Verification token is required'),
+    checkValidation
+  ],
+  asyncHandler(authController.verifyDomain)
 );
 
 // Protected routes
