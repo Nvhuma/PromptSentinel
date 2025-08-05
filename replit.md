@@ -4,7 +4,7 @@
 
 PromptSentinel is a comprehensive SaaS platform designed for detecting and managing Shadow AI usage, enforcing AI policies, and ensuring compliance with POPIA and GDPR regulations in South African businesses. The system monitors unauthorized usage of AI tools like ChatGPT, Gemini, Copilot, and Claude through browser extensions and desktop agents, providing real-time alerts, policy management, and compliance reporting.
 
-## Recent Changes (January 2, 2025)
+## Recent Changes (January 2-3, 2025)
 
 ### Tenant Registration & Employee Onboarding
 - Implemented complete multi-tenant organization registration flow with domain verification
@@ -16,6 +16,16 @@ PromptSentinel is a comprehensive SaaS platform designed for detecting and manag
 - Enhanced database schema with verification_tokens and invitations tables
 - Created mailer service for sending verification and invitation emails
 - Updated role system to support OrgAdmin, Manager, and Employee roles
+
+### Domain Verification System (January 3, 2025)
+- Implemented comprehensive domain verification system with multiple methods
+- Added POST /api/auth/verify-email/:token endpoint for email-based verification
+- Created GET /api/auth/verification-instructions endpoint returning detailed DNS setup guide
+- Built POST /api/auth/verify-dns endpoint for DNS TXT record verification
+- Enhanced registration to generate both email and DNS verification tokens
+- Added automatic status update to 'active' upon successful verification
+- Created test scripts and comprehensive API documentation
+- Integrated DNS lookup functionality using Node.js dns module
 
 ## User Preferences
 

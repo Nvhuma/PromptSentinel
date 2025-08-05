@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { organizations, users, verificationTokens } from '@shared/schema';
 import { nanoid } from 'nanoid';
+import { sendEmail, generateVerificationEmail } from '../mailer';
 
 interface PasswordValidationResult {
   isValid: boolean;
@@ -116,9 +117,10 @@ export async function registerCompany(req: Request, res: Response) {
     status: 'pending_verification'
   }).returning();
 
-  // Create admin user
+  // Create admin user with unique username
+  const username = admin.email.split('@')[0] + '_' + company.domain.split('.')[0];
   const [adminUser] = await db.insert(users).values({
-    username: admin.email.split('@')[0],
+    username: username,
     email: admin.email.toLowerCase(),
     password: passwordHash,
     firstName: admin.firstName,
@@ -129,22 +131,44 @@ export async function registerCompany(req: Request, res: Response) {
     isActive: true
   }).returning();
 
-  // Generate verification token
-  const verificationToken = crypto.randomBytes(32).toString('hex');
+  // Generate domain verification token
+  const domainVerificationToken = crypto.randomBytes(32).toString('hex');
   
   await db.insert(verificationTokens).values({
     organizationId: newOrg.id,
-    token: verificationToken,
+    token: domainVerificationToken,
     type: 'domain',
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days
+  });
+
+  // Generate email verification token
+  const emailVerificationToken = crypto.randomBytes(32).toString('hex');
+  
+  await db.insert(verificationTokens).values({
+    organizationId: newOrg.id,
+    token: emailVerificationToken,
+    type: 'email',
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
   });
 
+  // Send verification email
+  try {
+    const verificationEmail = generateVerificationEmail(
+      adminUser.email,
+      `${admin.firstName} ${admin.lastName}`,
+      emailVerificationToken
+    );
+    await sendEmail(verificationEmail);
+  } catch (error) {
+    console.error('Failed to send verification email:', error);
+  }
+
   // Generate next steps
   const nextSteps = [
-    `Add a TXT record to your DNS: promptsentinel-verify=${verificationToken}`,
-    'The record should be added to your root domain',
-    'Verification will be completed within 24 hours',
-    'You can check verification status using the /api/auth/verify-domain endpoint',
+    'Check your email for a verification link (sent to ' + admin.email + ')',
+    `OR add a TXT record to your DNS: promptsentinel-verify=${domainVerificationToken}`,
+    'Use GET /api/auth/verification-instructions for detailed DNS setup guide',
+    'Use POST /api/auth/verify-dns to check DNS verification status',
     'Once verified, you can invite team members and configure policies'
   ];
 
@@ -164,7 +188,8 @@ export async function registerCompany(req: Request, res: Response) {
         lastName: admin.lastName,
         role: adminUser.role
       },
-      verificationToken,
+      domainVerificationToken,
+      emailVerificationToken,
       nextSteps
     }
   });

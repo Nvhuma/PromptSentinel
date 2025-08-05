@@ -19,6 +19,7 @@ import { sendEmail, generateVerificationEmail, generateInvitationEmail } from ".
 import { randomBytes } from "crypto";
 import { z } from "zod";
 import { registerCompany, verifyDomain } from "./services/companyRegistration";
+import { verifyEmailToken, getVerificationInstructions, verifyDNS } from "./services/domainVerification";
 import { 
   securityMiddleware, 
   authRateLimit, 
@@ -69,6 +70,18 @@ export function registerRoutes(app: Express): Server {
   app.post("/api/auth/verify-domain", validateInput(z.object({
     token: z.string()
   })), verifyDomain);
+
+  // Email verification endpoint
+  app.post("/api/auth/verify-email/:token", verifyEmailToken);
+
+  // DNS verification instructions
+  app.get("/api/auth/verification-instructions", getVerificationInstructions);
+
+  // DNS verification check
+  app.post("/api/auth/verify-dns", validateInput(z.object({
+    organizationId: z.string(),
+    domain: z.string()
+  })), verifyDNS);
   
   // Apply CSRF protection after public endpoints
   app.use(generateCSRFToken);
