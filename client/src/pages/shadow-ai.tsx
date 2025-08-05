@@ -7,8 +7,19 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Eye, AlertTriangle, Info, TriangleAlert } from "lucide-react";
 import { format } from "date-fns";
 
+interface AlertData {
+  id: string;
+  title: string;
+  description: string;
+  severity: string;
+  violationType: string;
+  aiTool?: string;
+  isResolved: boolean;
+  createdAt: string;
+}
+
 export default function ShadowAI() {
-  const { data: alerts, isLoading } = useQuery({
+  const { data: alerts, isLoading } = useQuery<AlertData[]>({
     queryKey: ["/api/alerts"],
   });
 

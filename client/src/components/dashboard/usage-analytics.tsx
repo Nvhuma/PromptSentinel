@@ -17,9 +17,16 @@ import {
 } from "recharts";
 import { ChartLine, BarChart3, PieChartIcon } from "lucide-react";
 
+interface UsageLog {
+  id: string;
+  aiTool: string;
+  timestamp: string;
+  hasPiiData: boolean;
+}
+
 export default function UsageAnalytics() {
   // Fetch AI usage data
-  const { data: usageLogs } = useQuery({
+  const { data: usageLogs } = useQuery<UsageLog[]>({
     queryKey: ["/api/ai-usage"],
   });
 
@@ -33,7 +40,7 @@ export default function UsageAnalytics() {
     if (!usageLogs) return [];
     
     const toolCounts: Record<string, number> = {};
-    usageLogs.forEach((log: any) => {
+    usageLogs.forEach((log) => {
       toolCounts[log.aiTool] = (toolCounts[log.aiTool] || 0) + 1;
     });
     
@@ -59,7 +66,7 @@ export default function UsageAnalytics() {
     });
     
     // Count usage per day
-    usageLogs.forEach((log: any) => {
+    usageLogs.forEach((log) => {
       const date = new Date(log.timestamp).toISOString().split('T')[0];
       if (dailyUsage.hasOwnProperty(date)) {
         dailyUsage[date]++;
@@ -81,7 +88,7 @@ export default function UsageAnalytics() {
       'Policy Violation': 0,
     };
     
-    usageLogs.forEach((log: any) => {
+    usageLogs.forEach((log) => {
       if (log.hasPiiData) {
         violations['PII Detected']++;
       }

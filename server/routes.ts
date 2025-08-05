@@ -17,8 +17,38 @@ import {
 import { sendSlackNotification } from "./slack";
 import { sendEmail, generateVerificationEmail, generateInvitationEmail } from "./mailer";
 import { randomBytes } from "crypto";
+import { z } from "zod";
+import { 
+  securityMiddleware, 
+  authRateLimit, 
+  apiRateLimit, 
+  sanitizeInput, 
+  csrfProtection, 
+  generateCSRFToken,
+  requireRole,
+  validateOrganizationAccess,
+  validateInput,
+  validateContent,
+  validateEmailSchema,
+  validateNameSchema,
+  validatePasswordSchema
+} from "./middleware";
+import { auditMiddleware } from "./audit";
 
 export function registerRoutes(app: Express): Server {
+  // Apply security middleware
+  app.use(securityMiddleware);
+  app.use(sanitizeInput);
+  app.use(validateContent);
+  app.use(generateCSRFToken);
+  app.use(auditMiddleware);
+  
+  // Apply rate limiting to all API routes
+  app.use('/api', apiRateLimit);
+  app.use('/api/login', authRateLimit);
+  app.use('/api/register', authRateLimit);
+  app.use('/api/tenants/signup', authRateLimit);
+  
   // Setup authentication routes
   setupAuth(app);
 
@@ -36,15 +66,15 @@ export function registerRoutes(app: Express): Server {
   });
 
   // AI Usage Logs
-  app.post("/api/ai-usage", async (req, res) => {
+  app.post("/api/ai-usage", csrfProtection, validateInput(insertAiUsageLogSchema.omit({ userId: true, organizationId: true })), async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const validatedData = insertAiUsageLogSchema.parse({
+      const validatedData = {
         ...req.body,
         userId: req.user!.id,
         organizationId: req.user!.organizationId
-      });
+      };
       
       const log = await storage.createAiUsageLog(validatedData);
       
@@ -115,9 +145,9 @@ export function registerRoutes(app: Express): Server {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     
     try {
-      const alert = await storage.resolveAlert(req.params.id, req.user!.id);
+      const alert = await storage.resolveAlert(req.params.id, req.user!.id, req.user!.organizationId);
       if (!alert) {
-        return res.status(404).json({ message: "Alert not found" });
+        return res.status(404).json({ message: "Alert not found or access denied" });
       }
       res.json(alert);
     } catch (error) {
@@ -139,12 +169,8 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/policies", async (req, res) => {
+  app.post("/api/policies", csrfProtection, requireRole(['super_admin', 'security_admin', 'policy_manager']), validateInput(insertPolicySchema.omit({ organizationId: true, createdBy: true })), async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
-    if (!['super_admin', 'security_admin', 'policy_manager'].includes(req.user!.role)) {
-      return res.status(403).json({ message: "Insufficient permissions" });
-    }
 
     try {
       const validatedData = insertPolicySchema.parse({
@@ -162,12 +188,8 @@ export function registerRoutes(app: Express): Server {
   });
 
   // Users management
-  app.get("/api/users", async (req, res) => {
+  app.get("/api/users", requireRole(['super_admin', 'security_admin', 'team_manager']), async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
-    if (!['super_admin', 'security_admin', 'team_manager'].includes(req.user!.role)) {
-      return res.status(403).json({ message: "Insufficient permissions" });
-    }
 
     try {
       const users = await storage.getUsersByOrganization(req.user!.organizationId);
@@ -193,12 +215,8 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/training/modules", async (req, res) => {
+  app.post("/api/training/modules", csrfProtection, requireRole(['super_admin', 'security_admin', 'policy_manager']), validateInput(insertTrainingModuleSchema.omit({ organizationId: true })), async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
-    if (!['super_admin', 'security_admin', 'policy_manager'].includes(req.user!.role)) {
-      return res.status(403).json({ message: "Insufficient permissions" });
-    }
 
     try {
       const validatedData = insertTrainingModuleSchema.parse({
@@ -214,14 +232,14 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/training/complete", async (req, res) => {
+  app.post("/api/training/complete", csrfProtection, validateInput(insertTrainingCompletionSchema.omit({ userId: true })), async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const validatedData = insertTrainingCompletionSchema.parse({
+      const validatedData = {
         ...req.body,
         userId: req.user!.id
-      });
+      };
       
       const completion = await storage.createTrainingCompletion(validatedData);
       res.status(201).json(completion);
@@ -244,12 +262,8 @@ export function registerRoutes(app: Express): Server {
   });
 
   // Compliance reports
-  app.get("/api/compliance/reports", async (req, res) => {
+  app.get("/api/compliance/reports", requireRole(['super_admin', 'security_admin']), async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
-    if (!['super_admin', 'security_admin'].includes(req.user!.role)) {
-      return res.status(403).json({ message: "Insufficient permissions" });
-    }
 
     try {
       const reports = await storage.getComplianceReportsByOrganization(req.user!.organizationId);
@@ -260,12 +274,8 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/compliance/reports", async (req, res) => {
+  app.post("/api/compliance/reports", csrfProtection, requireRole(['super_admin', 'security_admin']), validateInput(insertComplianceReportSchema.omit({ organizationId: true, generatedBy: true })), async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
-    if (!['super_admin', 'security_admin'].includes(req.user!.role)) {
-      return res.status(403).json({ message: "Insufficient permissions" });
-    }
 
     try {
       const validatedData = insertComplianceReportSchema.parse({
@@ -295,12 +305,8 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/prompt-templates", async (req, res) => {
+  app.post("/api/prompt-templates", csrfProtection, requireRole(['super_admin', 'policy_manager']), validateInput(insertPromptTemplateSchema.omit({ organizationId: true, createdBy: true })), async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
-    if (!['super_admin', 'policy_manager'].includes(req.user!.role)) {
-      return res.status(403).json({ message: "Insufficient permissions" });
-    }
 
     try {
       const validatedData = insertPromptTemplateSchema.parse({
@@ -325,9 +331,9 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
-      const template = await storage.updatePromptTemplate(req.params.id, req.body);
+      const template = await storage.updatePromptTemplate(req.params.id, req.body, req.user!.organizationId);
       if (!template) {
-        return res.status(404).json({ message: "Template not found" });
+        return res.status(404).json({ message: "Template not found or access denied" });
       }
       res.json(template);
     } catch (error) {
@@ -344,9 +350,9 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
-      const deleted = await storage.deletePromptTemplate(req.params.id);
+      const deleted = await storage.deletePromptTemplate(req.params.id, req.user!.organizationId);
       if (!deleted) {
-        return res.status(404).json({ message: "Template not found" });
+        return res.status(404).json({ message: "Template not found or access denied" });
       }
       res.sendStatus(204);
     } catch (error) {
@@ -360,11 +366,10 @@ export function registerRoutes(app: Express): Server {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     
     try {
-      const modules = await storage.getTrainingModulesByOrganization(req.user!.organizationId);
-      const module = modules.find(m => m.id === req.params.id);
+      const module = await storage.getTrainingModule(req.params.id, req.user!.organizationId);
       
       if (!module) {
-        return res.status(404).json({ message: "Module not found" });
+        return res.status(404).json({ message: "Module not found or access denied" });
       }
       
       res.json(module);
@@ -436,7 +441,17 @@ export function registerRoutes(app: Express): Server {
   };
 
   // Tenant Registration
-  app.post("/api/tenants/signup", async (req, res) => {
+  app.post("/api/tenants/signup", validateInput(z.object({
+    orgName: validateNameSchema,
+    domain: z.string().min(3).max(100).regex(/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/),
+    industry: z.string().min(1).max(100),
+    size: z.enum(['1-10', '10-50', '50-200', '200-1000', '1000+']),
+    adminFirstName: validateNameSchema,
+    adminLastName: validateNameSchema,
+    adminEmail: validateEmailSchema,
+    adminPassword: validatePasswordSchema,
+    termsAccepted: z.boolean().refine(val => val === true, 'Terms must be accepted')
+  })), async (req, res) => {
     try {
       const { 
         orgName, 

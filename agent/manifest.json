@@ -6,7 +6,6 @@
   "permissions": [
     "activeTab",
     "storage",
-    "clipboardRead",
     "scripting"
   ],
   "host_permissions": [
@@ -48,7 +47,15 @@
   "web_accessible_resources": [
     {
       "resources": ["content-script.js"],
-      "matches": ["<all_urls>"]
+      "matches": [
+        "https://chat.openai.com/*",
+        "https://gemini.google.com/*",
+        "https://bard.google.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://claude.ai/*",
+        "https://www.midjourney.com/*",
+        "https://discord.com/channels/@me/*"
+      ]
     }
   ]
 }

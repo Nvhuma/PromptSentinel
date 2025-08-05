@@ -9,11 +9,21 @@ import { FileCheck, Download, Shield } from "lucide-react";
 import { format } from "date-fns";
 import PDFExport from "@/components/compliance/pdf-export";
 
+interface ComplianceReport {
+  id: string;
+  reportType: string;
+  dateRange: {
+    start: string;
+    end: string;
+  };
+  createdAt: string;
+}
+
 export default function Compliance() {
   const { user } = useAuth();
-  const { data: reports, isLoading } = useQuery({
+  const { data: reports, isLoading } = useQuery<ComplianceReport[]>({
     queryKey: ["/api/compliance/reports"],
-    enabled: user && ['super_admin', 'security_admin'].includes(user.role),
+    enabled: Boolean(user && ['super_admin', 'security_admin'].includes(user.role)),
   });
 
   if (!user || !['super_admin', 'security_admin'].includes(user.role)) {

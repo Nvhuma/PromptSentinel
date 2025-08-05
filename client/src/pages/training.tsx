@@ -7,18 +7,31 @@ import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { BookOpen, CheckCircle, Clock } from "lucide-react";
 
+interface TrainingModule {
+  id: string;
+  title: string;
+  description?: string;
+  passingScore: number;
+}
+
+interface Completion {
+  moduleId: string;
+  passed: boolean;
+  score: number;
+}
+
 export default function Training() {
-  const { data: modules, isLoading: modulesLoading } = useQuery({
+  const { data: modules, isLoading: modulesLoading } = useQuery<TrainingModule[]>({
     queryKey: ["/api/training/modules"],
   });
 
-  const { data: completions, isLoading: completionsLoading } = useQuery({
+  const { data: completions, isLoading: completionsLoading } = useQuery<Completion[]>({
     queryKey: ["/api/training/completions"],
   });
 
   const getCompletionStatus = (moduleId: string) => {
     if (!completions) return null;
-    return completions.find((c: any) => c.moduleId === moduleId);
+    return completions.find((c) => c.moduleId === moduleId);
   };
 
   if (modulesLoading || completionsLoading) {

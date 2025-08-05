@@ -67,6 +67,12 @@ class PromptSentinelBackground {
           const testResult = await this.testAPIConnection(message.endpoint);
           sendResponse({ success: true, connected: testResult });
           break;
+          
+        case 'LOGOUT':
+          // Clear stored authentication data
+          await chrome.storage.local.remove(['userId', 'organizationId', 'csrfToken']);
+          sendResponse({ success: true });
+          break;
 
         case 'GET_ACTIVITY_LOG':
           const logs = await this.getActivityLogs();
@@ -120,10 +126,33 @@ class PromptSentinelBackground {
 
   async testAPIConnection(endpoint) {
     try {
-      const response = await fetch(endpoint.replace('/ai-usage', '/user'), {
+      // First get CSRF token
+      const csrfResponse = await fetch(endpoint.replace('/ai-usage', '/csrf-token'), {
         method: 'GET',
         credentials: 'include'
       });
+      
+      if (!csrfResponse.ok) {
+        return false;
+      }
+      
+      const { token } = await csrfResponse.json();
+      
+      // Test user endpoint with CSRF token
+      const response = await fetch(endpoint.replace('/ai-usage', '/user'), {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'X-CSRF-Token': token,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (response.ok) {
+        // Store CSRF token for future requests
+        await chrome.storage.local.set({ csrfToken: token });
+      }
+      
       return response.ok;
     } catch (error) {
       console.error('PromptSentinel: API connection test failed', error);

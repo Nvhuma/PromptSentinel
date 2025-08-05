@@ -3,16 +3,17 @@ import { useAuth } from "@/hooks/use-auth";
 import MainLayout from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarContent, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Users, UserPlus } from "lucide-react";
 import { format } from "date-fns";
+import { User } from "@shared/schema";
 
 export default function UsersPage() {
   const { user } = useAuth();
-  const { data: users, isLoading } = useQuery({
+  const { data: users, isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
-    enabled: user && ['super_admin', 'security_admin', 'team_manager'].includes(user.role),
+    enabled: Boolean(user && ['super_admin', 'security_admin', 'team_manager'].includes(user.role)),
   });
 
   const getRoleBadgeVariant = (role: string) => {
@@ -89,7 +90,7 @@ export default function UsersPage() {
           </Alert>
         ) : (
           <div className="grid gap-4">
-            {users.map((user: any) => (
+            {users.map((user) => (
               <Card key={user.id}>
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">

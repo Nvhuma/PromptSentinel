@@ -7,12 +7,19 @@ import UsageChart from "@/components/dashboard/usage-chart";
 import RiskUsers from "@/components/dashboard/risk-users";
 import UsageAnalytics from "@/components/dashboard/usage-analytics";
 
+interface DashboardStats {
+  activeUsers: number;
+  aiUsageCount: number;
+  violationCount: number;
+  trainingCompletion: number;
+}
+
 export default function Dashboard() {
-  const { data: stats, isLoading: statsLoading } = useQuery({
+  const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
 
-  const { data: alerts } = useQuery({
+  const { data: alerts } = useQuery<any[]>({
     queryKey: ["/api/alerts/unresolved"],
   });
 

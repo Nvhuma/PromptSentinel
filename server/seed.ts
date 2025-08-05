@@ -25,6 +25,8 @@ async function seedDatabase() {
       const [org] = await db.insert(organizations).values({
         name: "Demo Corporation",
         domain: "example.com",
+        industry: "Technology",
+        size: "50-200",
         settings: {
           allowedDomains: ["example.com"],
           requireMFA: false,

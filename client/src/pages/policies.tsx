@@ -15,6 +15,15 @@ import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+interface Policy {
+  id: string;
+  name: string;
+  description?: string;
+  rules: Record<string, any>;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export default function Policies() {
   const { toast } = useToast();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -25,7 +34,7 @@ export default function Policies() {
     isActive: true
   });
 
-  const { data: policies, isLoading } = useQuery({
+  const { data: policies, isLoading } = useQuery<Policy[]>({
     queryKey: ["/api/policies"],
   });
 

@@ -80,14 +80,20 @@ class PromptSentinelMonitor {
       if (pastedText && pastedText.length > 10) {
         const piiDetection = this.detectPII(pastedText);
         
+        // Log usage without storing actual PII content
         await this.logUsage({
           action: 'paste',
           metadata: {
             textLength: pastedText.length,
-            hasContent: true
+            hasContent: true,
+            domain: window.location.hostname
           },
           hasPiiData: piiDetection.hasPII,
-          piiDetails: piiDetection.details
+          piiDetails: piiDetection.details.map(detail => ({
+            type: detail.type,
+            count: detail.count
+            // Remove examples to avoid storing actual PII
+          }))
         });
 
         if (piiDetection.hasPII) {
@@ -298,6 +304,14 @@ class PromptSentinelMonitor {
     }
 
     try {
+      // Get CSRF token from storage
+      const { csrfToken } = await chrome.storage.local.get(['csrfToken']);
+      
+      if (!csrfToken) {
+        console.error('PromptSentinel: No CSRF token available');
+        return;
+      }
+
       const payload = {
         userId: this.userId,
         organizationId: this.organizationId,
@@ -316,6 +330,7 @@ class PromptSentinelMonitor {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
         },
         credentials: 'include',
         body: JSON.stringify(payload)

@@ -37,6 +37,7 @@ import { db, pool } from "./db";
 import { eq, and, desc, count, sql } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
+import { auditLogger } from "./audit";
 
 const PostgresSessionStore = connectPg(session);
 
@@ -82,10 +83,11 @@ export interface IStorage {
   createAlert(alert: InsertAlert): Promise<Alert>;
   getAlertsByOrganization(orgId: string, limit?: number): Promise<Alert[]>;
   getUnresolvedAlerts(orgId: string): Promise<Alert[]>;
-  resolveAlert(id: string, resolvedBy: string): Promise<Alert | undefined>;
+  resolveAlert(id: string, resolvedBy: string, organizationId: string): Promise<Alert | undefined>;
   
   // Training
   getTrainingModulesByOrganization(orgId: string): Promise<TrainingModule[]>;
+  getTrainingModule(id: string, organizationId: string): Promise<TrainingModule | undefined>;
   createTrainingModule(module: InsertTrainingModule): Promise<TrainingModule>;
   createTrainingCompletion(completion: InsertTrainingCompletion): Promise<TrainingCompletion>;
   getTrainingCompletionsByUser(userId: string): Promise<TrainingCompletion[]>;
@@ -98,8 +100,8 @@ export interface IStorage {
   getPromptTemplatesByOrganization(orgId: string): Promise<PromptTemplate[]>;
   getPromptTemplate(id: string): Promise<PromptTemplate | undefined>;
   createPromptTemplate(template: InsertPromptTemplate): Promise<PromptTemplate>;
-  updatePromptTemplate(id: string, updates: Partial<PromptTemplate>): Promise<PromptTemplate | undefined>;
-  deletePromptTemplate(id: string): Promise<boolean>;
+  updatePromptTemplate(id: string, updates: Partial<PromptTemplate>, organizationId: string): Promise<PromptTemplate | undefined>;
+  deletePromptTemplate(id: string, organizationId: string): Promise<boolean>;
   
   // Statistics
   getOrganizationStats(orgId: string): Promise<{
@@ -327,7 +329,7 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(alerts.createdAt));
   }
 
-  async resolveAlert(id: string, resolvedBy: string): Promise<Alert | undefined> {
+  async resolveAlert(id: string, resolvedBy: string, organizationId: string): Promise<Alert | undefined> {
     const [alert] = await db
       .update(alerts)
       .set({ 
@@ -335,14 +337,31 @@ export class DatabaseStorage implements IStorage {
         resolvedBy,
         resolvedAt: new Date()
       })
-      .where(eq(alerts.id, id))
+      .where(and(
+        eq(alerts.id, id),
+        eq(alerts.organizationId, organizationId)
+      ))
       .returning();
     return alert || undefined;
   }
 
   // Training
   async getTrainingModulesByOrganization(orgId: string): Promise<TrainingModule[]> {
-    return await db.select().from(trainingModules).where(eq(trainingModules.organizationId, orgId));
+    const result = await db.select().from(trainingModules).where(eq(trainingModules.organizationId, orgId));
+    auditLogger.logDatabaseQuery(undefined, orgId, 'SELECT training modules by organization', true);
+    return result;
+  }
+  
+  async getTrainingModule(id: string, organizationId: string): Promise<TrainingModule | undefined> {
+    const [module] = await db
+      .select()
+      .from(trainingModules)
+      .where(and(
+        eq(trainingModules.id, id),
+        eq(trainingModules.organizationId, organizationId)
+      ));
+    auditLogger.logDatabaseQuery(undefined, organizationId, `SELECT training module ${id}`, true);
+    return module || undefined;
   }
 
   async createTrainingModule(insertModule: InsertTrainingModule): Promise<TrainingModule> {
@@ -396,17 +415,26 @@ export class DatabaseStorage implements IStorage {
     return template;
   }
 
-  async updatePromptTemplate(id: string, updates: Partial<PromptTemplate>): Promise<PromptTemplate | undefined> {
+  async updatePromptTemplate(id: string, updates: Partial<PromptTemplate>, organizationId: string): Promise<PromptTemplate | undefined> {
     const [template] = await db
       .update(promptTemplates)
       .set(updates)
-      .where(eq(promptTemplates.id, id))
+      .where(and(
+        eq(promptTemplates.id, id),
+        eq(promptTemplates.organizationId, organizationId)
+      ))
       .returning();
     return template || undefined;
   }
 
-  async deletePromptTemplate(id: string): Promise<boolean> {
-    const result = await db.delete(promptTemplates).where(eq(promptTemplates.id, id)).returning();
+  async deletePromptTemplate(id: string, organizationId: string): Promise<boolean> {
+    const result = await db
+      .delete(promptTemplates)
+      .where(and(
+        eq(promptTemplates.id, id),
+        eq(promptTemplates.organizationId, organizationId)
+      ))
+      .returning();
     return result.length > 0;
   }
 
