@@ -190,8 +190,10 @@ export const invitations = pgTable("invitations", {
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   role: userRoleEnum("role").notNull().default("standard_employee"),
+  department: text("department"),
   token: text("token").notNull().unique(),
   invitedBy: varchar("invited_by").notNull().references(() => users.id),
+  status: text("status").notNull().default("pending"), // "pending", "accepted", "expired"
   expiresAt: timestamp("expires_at").notNull(),
   acceptedAt: timestamp("accepted_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

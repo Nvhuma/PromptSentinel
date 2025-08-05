@@ -20,6 +20,7 @@ import { randomBytes } from "crypto";
 import { z } from "zod";
 import { registerCompany, verifyDomain } from "./services/companyRegistration";
 import { verifyEmailToken, getVerificationInstructions, verifyDNS } from "./services/domainVerification";
+import { sendInvitation, validateInvitation, acceptInvitation, inviteUserSchema, acceptInvitationSchema } from "./services/userInvitation";
 import { 
   securityMiddleware, 
   authRateLimit, 
@@ -824,6 +825,21 @@ export function registerRoutes(app: Express): Server {
       res.status(500).json({ message: "Failed to fetch invitation details" });
     }
   });
+
+  // User Invitation Endpoints
+  app.post("/api/users/invite", 
+    csrfProtection, 
+    requireRole(['super_admin', 'security_admin', 'team_manager']),
+    validateInput(inviteUserSchema),
+    sendInvitation
+  );
+
+  app.get("/api/invitations/validate/:token", validateInvitation);
+
+  app.post("/api/invitations/accept/:token",
+    validateInput(acceptInvitationSchema),
+    acceptInvitation
+  );
 
   const httpServer = createServer(app);
   return httpServer;
