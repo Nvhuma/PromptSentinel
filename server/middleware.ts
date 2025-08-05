@@ -107,7 +107,7 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction) 
 
 // Generate CSRF token for session
 export const generateCSRFToken = (req: Request, res: Response, next: NextFunction) => {
-  if (!req.session.csrfToken) {
+  if (req.session && !req.session.csrfToken) {
     req.session.csrfToken = require('crypto').randomBytes(32).toString('hex');
   }
   next();
